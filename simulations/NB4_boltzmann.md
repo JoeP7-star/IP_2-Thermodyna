@@ -165,7 +165,11 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        vx = 0
+        vy = np.random.choice([-1, 1]) * V_0       
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -175,12 +179,36 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 ```
 
 ```python tags=["NB4_numsteps"]
-# Jouw antwoord
+def calculate_num_steps():
+    tijd_totaal = (2 * BOX_SIZE_0) / V_0
+    return int(tijd_totaal / DT)
 
-#def calculate_num_steps():
-#    return ...
+num_steps = calculate_num_steps()
 
-### YOUR CODE HERE ###
+particles = []
+create_uniform_particles(particles)
+
+tijd = []
+E_kin_x = []
+E_kin_y = []
+
+for step in range(num_steps):
+    tijd.append(step * DT)
+    ex = sum(0.5 * p.m * p.v[0]**2 for p in particles)
+    ey = sum(0.5 * p.m * p.v[1]**2 for p in particles)
+    E_kin_x.append(ex)
+    E_kin_y.append(ey)
+    take_time_step(particles)
+
+plt.figure()
+plt.plot(tijd, E_kin_x, label='$E_{kin,x}$')
+plt.plot(tijd, E_kin_y, label='$E_{kin,y}$')
+plt.plot(tijd, np.array(E_kin_x) + np.array(E_kin_y), label='$E_{kin, totaal}$')
+plt.xlabel('Tijd ($s$)')
+plt.ylabel('Kinetische energie ($J$)')
+plt.legend()
+plt.grid(True)
+plt.show()
 ```
 
 <!-- #region tags=[] -->
@@ -348,8 +376,6 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 ```
 
 ```python tags=["NB4_maxwell2d"]
-# Jouw antwoord
-
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
@@ -370,7 +396,28 @@ for i in range(5000):
 norm_counts = tot_counts / 20
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    return a*v*np.exp(-0.5*a*v**2)
+v_centraal = 0.5 * (bins[:-1] + bins[1:])
+popt, pcov = curve_fit(maxwell2d, v_centraal, norm_counts)
+a_fit = popt[0]
+k_B = 1.380649e-23
+m = 1.0
+T = m / (a_fit * k_B)
+print('Gevonden fit waarde voor a:',a_fit)
+print('Temperatuur is gelijk aan:',T,'K')
+
+plt.stairs(norm_counts, bins, fill=True, label='Simulatie')
+v_fit = np.linspace(0, 3*V_0, 200)
+plt.plot(v_fit, maxwell2d(v_fit, a_fit), label='Curve fit')
+plt.legend()
+plt.show()
+
+#exercise 4
+E_kin_gem = 0.5 * m * V_0**2
+T_theoretisch = E_kin_gem / k_B
+a_theoretisch = m / E_kin_gem
+print('Theoretisch gevonden waarde voor a:',a_theoretisch)
+print('Theoretisch gevonden temperatuur:',T_theoretisch,'K')
 ```
 
 ```{exercise}

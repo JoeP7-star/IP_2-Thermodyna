@@ -221,9 +221,17 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```
 
 ```python tags=["NB3_tempfun"]
+m_molecuul = 4.81e-26      #massa van 1 molecuul in kg 
+v_molecuul = 413.72        #snelheid in m/s
+l_molecuul = 1.01e-9       #lengteschaal in m 
+tijd = l_molecuul / v_molecuul   #tijd in s
 def temperature(particles) -> float:
-    temp = 0.0 
-    ### YOUR CODE HERE ###
+    f = 2
+    kb = 1.380649e-23
+    K_totaal = np.sum([p.kin_energy for p in particles])
+    K_gemiddeld = K_totaal / len(particles)
+    K_gemiddeld_beter = K_gemiddeld * m_molecuul * (v_molecuul**2)
+    temp = (2*K_gemiddeld_beter)/ (f*kb)
     return temp
 ```
 
@@ -240,19 +248,20 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 
 particles = []
 temperatures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+times = np.linspace(1, 100, 100)*tijd*DT
 
 create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
-    ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
+    
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.xlabel('Time ($s$)')
+plt.ylabel('Temperature ($K$)')
 # plotten van tijd tegen temperatuur
-### YOUR CODE HERE ###
+plt.plot(times,temperatures)
 plt.show()
 ```
 
@@ -338,6 +347,9 @@ Maak nu een simulatie waarin je de druk als functie van de tijd toont gedurende 
 Je zal zien dat deze grafiek niet een mooie vlakke vorm zal hebben.
 Wat zou je als verklaring hiervoor geven?
 ```
+```{solution} ex-druktemp-4
+Met een klein aantal deeltje en een kleine tijdstap bewegen de deeltjes vaak in de doos zonder de wanden aan te raken, waardoor de druk dus 0 is. Alleen wanneer een deeltje de wand aanraakt wordt een impuls waargenomen en resulteert dat in een piek in de grafiek.
+```
 
 
 <!-- #endregion -->
@@ -347,7 +359,10 @@ particles = []
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
-### YOUR CODE HERE ###
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -376,8 +391,27 @@ Zet je initiële waarden weer terug.
 <!-- #endregion -->
 
 ```python tags=[]
-### YOUR CODE HERE ###
+N = 400
+BOX_SIZE_0 = 10*np.sqrt(10)
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
 
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
+
+N = 40
+BOX_SIZE_0 = 10
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -425,7 +459,17 @@ times = np.linspace(1, N_steps, N_steps)
 
 create_particles(particles)
 
-### YOUR CODE HERE ###
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
 
 ```
 
@@ -437,7 +481,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 ```
 
 ```{solution} ex-druktemp-7
-### YOUR CODE HERE ###
+De simulatie rekent op dit moment nog met dimensieloze simulatie eenheden met $m$ = 1, $V_0$ = 1 en BOX_SIZE_0 = 10 in plaats van echte SI-eenheden. De factoren voor massa, snelheid, lengte en tijd uit het vorige notebook zijn hier nog niet in verwerkt.
 ```
 
 
@@ -449,7 +493,10 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 ```
 
 ```{solution} ex-druktemp-8
-### YOUR CODE HERE ###
+Voortschrijdend gemiddelde: Bij elke tijdstap wordt een gewogen gemiddelde berekend dat meeschuift met de tijd, waarbij de som van de gewichten gelijk is aan $1$ ($\alpha + (1 - \alpha) = 1$).
+
+Exponentieel: Bij elke tijdstap wordt de waarde van eerdere botsingen opnieuw vermenigvuldigd met $(1 - \alpha)$. Na $k$ stappen is het gewicht van een oude meting $\alpha(1 - \alpha)^k$, wat een exponentieel verband is. In de grafiek zie je dit direct terug aan de exponentiële daling na elke piek wanneer er even geen botsingen zijn
+
 ```
 
 
@@ -479,7 +526,39 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE ###
+m_molecuul = 4.81e-26
+v_molecuul = 413.72
+l_molecuul = 1.01e-9
+tijd = l_molecuul / v_molecuul
+
+druk_schaal = (m_molecuul * v_molecuul) / (l_molecuul * tijd * 1.6e-9)
+
+particles = []
+N_steps = 500
+pressures = np.zeros(N_steps, dtype=float)
+times = np.linspace(1, N_steps, N_steps) * DT * tijd
+
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure * druk_schaal
+
+# Theoretische druk berekenen: <P> = (m * N / A) * (<v^2> / 2) / dikte
+oppervlakte = (BOX_SIZE_0 * l_molecuul)**2
+v2_gemiddeld = np.mean([p.v[0]**2 + p.v[1]**2 for p in particles]) * (v_molecuul**2)
+
+druk_theorie = (m_molecuul * N / oppervlakte) * (v2_gemiddeld / 2) / 1.6e-9
+
+plt.figure()
+plt.xlabel('Time [$s$]')
+plt.ylabel('Pressure [$Pa$]')
+plt.plot(times, pressures, 'r', label='Simulatie')
+plt.plot(times, np.ones(N_steps) * druk_theorie, 'b', label='Theorie')
+plt.legend()
+plt.show()
+
+print("Gemiddelde druk simulati:", np.mean(pressures[250:]),'(Pa)')
+print('Theoretische druk:', druk_theorie,'(Pa)')
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -492,8 +571,40 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 
 
 ```{solution} ex-druktemp9b
-Geef hier de relatie tussen de constanten...
-### YOUR CODE HERE ###
+Een kubus heeft ribbe $l$, oppervlak $A = l^2$ en volume $V = l^3$.
+
+Bij een botsing tegen een wand verandert de impuls met $\Delta p = 2 m v_x$.
+
+De tijd voor 2x botsen tegen dezelfde wand is $\Delta t = \frac{2l}{v_x}$.
+
+De kracht op de wand is $F= \frac{\Delta p}{\Delta t} = \frac{2 m v_{x}}{2l / v_{x}} = \frac{m v_{x}^2}{l}$.
+
+De druk van een deeltje die bottst op de wand is: $P = \frac{F}{A} = \frac{m v_{x}^2}{l \cdot l^2} = \frac{m v_{x}^2}{V}$
+
+Voor $N$ deeltjes moet je de gemiddelde snelheid nemen $\left< v_x^2 \right>$. Dat verder verwerken geeft:
+$P = \frac{N m \left< v_x^2 \right>}{V}$
+
+Voor 3d geldt: $v^2 = v_x^2 + v_y^2 + v_z^2$. Omdat alle richtingen gemiddeld gelijk zijn geldt: $\left< v_x^2 \right> = \frac{1}{3} \left< v^2 \right>$. Dat weer verder invullen geeft:
+$P V = \frac{1}{3} N m \left< v^2 \right>$
+
+
+
+Voor de temperatuur in 3D geldt $\frac{1}{2} m \left< v^2 \right> =\frac{f}{2} k_B T$ =
+
+$\frac{1}{2} m \left< v^2 \right> = \frac{3}{2} k_B T$, dus $m \left< v^2 \right> = 3 k_B T$. 
+
+Verder invullen geeft:
+$P V = \frac{1}{3} N (3 k_B T) = N k_B T$
+
+Als je dit nu gaat vergelijken met de ideale gaswet, $P V = n R T$ , dan krijg je:
+$n R T = N k_B T$
+
+Met $N = n N_A$ krijg je: $n R T = n N_A k_B T$, waaruit volgt
+
+$R = N_A k_B$
+
+De gasconstante $R$ is dus gelijk aan het getal van Avogadro ($N_A$) maal de constante van Boltzmann ($k_B$).
+
 ```
 
 
